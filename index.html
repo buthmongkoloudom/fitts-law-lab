@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fitts's Law Experiment</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin: 0; background: #f4f6f8; }
+    #arena {
+      position: relative; width: 800px; height: 500px;
+      margin: 20px auto; background: white; border: 2px solid #ccc; overflow: hidden;
+    }
+    #target {
+      position: absolute; background: #e63946; border-radius: 50%;
+      cursor: pointer; transform: translate(-50%, -50%);
+    }
+    #results { max-width: 800px; margin: 20px auto; text-align: left; }
+    table { width: 100%; border-collapse: collapse; background: white; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h2>Fitts's Law Test (<span id="count">0</span> / 20 Trials)</h2>
+  <p>Click the red circle as fast and accurately as possible.</p>
+  <div id="arena"><div id="target"></div></div>
+  <div id="results"></div>
+
+  <script>
+    const arena = document.getElementById('arena');
+    const target = document.getElementById('target');
+    const countEl = document.getElementById('count');
+    const resultsEl = document.getElementById('results');
+
+    const widths = new Array(16, 32, 64);
+    const totalTrials = 20;
+    let trials = new Array();
+    let startTime = null;
+    let prevX = 400, prevY = 250;
+    let curX = 400, curY = 250, curW = 32;
+
+    function spawnTarget() {
+      const randomIndex = Math.floor(Math.random() * widths.length);
+      curW = widths.at(randomIndex);
+      const pad = 50;
+      curX = pad + Math.random() * (arena.clientWidth - pad * 2);
+      curY = pad + Math.random() * (arena.clientHeight - pad * 2);
+
+      target.style.width = curW + 'px';
+      target.style.height = curW + 'px';
+      target.style.left = curX + 'px';
+      target.style.top = curY + 'px';
+      startTime = performance.now();
+    }
+
+    target.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mt = performance.now() - startTime;
+
+      if (trials.length > 0 || prevX !== 400) {
+        const d = Math.hypot(curX - prevX, curY - prevY);
+        const id = Math.log2((d / curW) + 1);
+        trials.push({ trial: trials.length + 1, d: d.toFixed(1), w: curW, id, mt });
+        countEl.textContent = trials.length;
+      }
+
+      prevX = curX;
+      prevY = curY;
+
+      if (trials.length < totalTrials) {
+        spawnTarget();
+      } else {
+        target.style.display = 'none';
+        finishTest();
+      }
+    });
+
+    function finishTest() {
+      const n = trials.length;
+      const sumX = trials.reduce((s, t) => s + t.id, 0);
+      const sumY = trials.reduce((s, t) => s + t.mt, 0);
+      const sumXY = trials.reduce((s, t) => s + t.id * t.mt, 0);
+      const sumXX = trials.reduce((s, t) => s + t.id * t.id, 0);
+
+      const b = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+      const a = (sumY - b * sumX) / n;
+
+      let html = `<h3>Results: MT = ${a.toFixed(2)} + ${b.toFixed(2)}(ID)</h3>
+        <p><strong>a (intercept):</strong> ${a.toFixed(2)} ms | <strong>b (slope):</strong> ${b.toFixed(2)} ms/bit</p>
+        <table><tr><th>Trial</th><th>D (px)</th><th>W (px)</th><th>ID (bits)</th><th>MT (ms)</th></tr>`;
+      trials.forEach(t => {
+        html += `<tr><td>${t.trial}</td><td>${t.d}</td><td>${t.w}</td><td>${t.id.toFixed(2)}</td><td>${t.mt.toFixed(1)}</td></tr>`;
+      });
+      html += `</table>`;
+      resultsEl.innerHTML = html;
+    }
+
+    spawnTarget();
+  </script>
+</body>
+</html>
